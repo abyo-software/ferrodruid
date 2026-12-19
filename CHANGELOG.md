@@ -707,7 +707,9 @@ First public source release of FerroDruid, under the
   9950X, SF10, byte-identical results): Q1 **12.0×** / Q3 **16.8×** /
   Q6 **5.5×** faster than Apache Druid 35.0.1 — see
   `docs/compatibility-matrix.md` for the conditions and caveats that
-  must travel with these numbers.
+  must travel with these numbers. **Correction (2026-12-19):** these are
+  engine-only figures. Over HTTP, Apache Druid is faster; see
+  known-limitations TG-3.
 
 ## [1.1.1] — 2026-07-12 (AWS Marketplace patch)
 

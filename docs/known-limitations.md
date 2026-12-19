@@ -825,26 +825,37 @@ a red flag, not a green one.
 
 ## 13. Performance and scale
 
-### TG-3 — TPC-H coverage is three queries on one box; the win's caveats travel with it
-- Severity: `[v1.0 plan]`
-- Current measurement (2026-07-11; AMD Ryzen 9 9950X x86_64; SF10 =
-  60 M rows; Druid 35.0.1 single-server `large` profile, 31 processing
-  threads, caching disabled; identical generated data; results
-  **byte-identical**; median of ≥7 FerroDruid / 12 Druid iterations):
-  FerroDruid Q1 = 28.3 ms / Q3 = 1.01 ms / Q6 = 2.56 ms vs. Druid 35
-  Q1 = 338 ms / Q3 = 17 ms / Q6 = 14 ms — **12.0× / 16.8× / 5.5×
-  faster**. Do not quote these ratios without their conditions:
-  single-node Druid; FerroDruid ran one in-memory segment in-process
-  while Druid processed 21 segments over HTTP (measured HTTP+serialize
-  floor ~3.4 ms; subtracting it the wins remain ~12× / ~13× / ~4×);
-  this is an engine-vs-engine same-data figure, not a
-  same-segmentation one.
-- What remains limited despite the win:
-  - **Coverage**: Q1/Q3/Q6 only — not the 22-query TPC-H suite, no
-    concurrent load, no cluster topology.
-  - **Pending re-runs**: a multi-segment FerroDruid leg and a
-    cloud-hardware (Graviton) corroboration with the optimized binary.
-    The earlier pre-optimization run (2026-07-01, both engines
+### TG-3 — Query speed: slower than Apache Druid over HTTP `[open]`
+- Severity: `[open]`
+- **Measured over HTTP (2026-12-19; AMD Ryzen 9 9950X, shared machine; Apache
+  Druid 31.0.2; the same 21 segments; 16 CPU threads and 24 GB for each
+  server; result and segment caches off; answers compared on every run):** 22
+  TPC-H-style queries on one `lineitem`-like table, without joins. These are
+  our own queries, not the official TPC-H suite.
+  - 6 million rows (a development build after v1.5.3; v1.5.3 was close to it
+    on these queries): Druid was faster on all 22. FerroDruid took 2 to 401
+    times as long, geometric mean 41.
+  - 60 million rows (the development build only): FerroDruid refused one query
+    at a resource limit and took 5 to 2,223 times as long on the other 21,
+    geometric mean 143.
+  - 32 clients at once, 6 million rows, 19 queries: Druid 190 queries/s,
+    FerroDruid 4.0. With 24 slow queries running, one `/status/health` call
+    took 3.2 s.
+  - FerroDruid was ahead on one extra query (a filtered sum over a DOUBLE
+    column, about 0.6 times Druid's time), on start-up (0.6 s against 9 s) and
+    on memory at 60 million rows (7.9 GB against 18 GB).
+- **Cause:** only a few query shapes use the typed column path. Most others
+  (string filters, expressions, sums over LONG columns and more) read whole
+  rows on one thread.
+- **Withdrawn claim:** earlier versions of this page and of the README said
+  12.0× / 16.8× / 5.5× *faster* than Druid 35.0.1 on Q1 / Q3 / Q6
+  (2026-07-11, SF10). FerroDruid ran one in-memory segment in-process there,
+  while Druid processed 21 segments over HTTP. That measures a part of the
+  engine, not the server.
+- What else is limited:
+  - **Coverage**: one table without joins — not the official TPC-H suite,
+    no cluster topology, and no run on a quiet machine.
+  - **Pending re-runs**: cloud hardware (Graviton). The earlier pre-optimization run (2026-07-01, both engines
     sequential) measured FerroDruid 32×–2994× *slower* at SF10, and
     ~2.2× slower on Graviton3 than on the x86_64 host; arm64 has not
     been re-measured since the optimization work.
@@ -964,7 +975,7 @@ a red flag, not a green one.
 | CL-J2 | Druid version compat | `[design]` / `[deferred]` | 31–36 live-validated clean (2026-06-30); Druid 30 partial (upstream window-function behaviour). |
 | TG-1 | Segment binary interchange | `[closed]` 2026-07-18 | Druid→FerroDruid v9 read measured green (2026-07-12, default encodings; non-default fail loud). FerroDruid→Druid **measured green** (2026-07-18): native v9 writer's output read back by Druid 31's own `dump-segment` (per-column SHA deep match) + byte-identical to real-Druid-31 fixtures, for LONG + single-value STRING (UTF-16-canonical dictionaries; all reader caps enforced). DOUBLE/FLOAT/nullable/MV/compressed writing = follow-on. |
 | TG-2 | 24 h+ soak | `[v1.0 plan]` | **Open.** |
-| TG-3 | TPC-H benchmarks | `[v1.0 plan]` | Q1/Q3/Q6 SF10 same-box: 12.0×/16.8×/5.5× faster than Druid 35, byte-identical (2026-07-11, conditions in §13); full suite / cluster / arm64 re-run pending. |
+| TG-3 | Query speed over HTTP | `[open]` | Slower than Druid 31.0.2 on all 22 queries tested (2026-12-19, conditions in §13). The earlier 12.0×/16.8×/5.5× figures were engine-only and are withdrawn as a product comparison. |
 | TG-4 | Ecosystem clients | `[v1.0 plan]` | 4/6 validated; **no JDBC/Avatica** (TG-4-R1); Pivot untested (TG-4-R2). |
 | TG-5 | Chaos testing | `[v1.0 plan]` | Consensus-safety layer only; no workload-level invariant; minutes-scale windows. |
 | TG-6 | Continuous fuzzing | closed | 21 targets on a continuous farm + per-PR build check; freshness residual (TG-6-R1). |

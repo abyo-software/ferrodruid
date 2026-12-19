@@ -120,9 +120,15 @@ gracefully if the per-version Druid container is not running.  See
   flip the 3 `cl4_window_*` outcomes from druid-fail → deep is tracked
   as Task #13.
 
-### TPC-H Q1/Q3/Q6 — same-box head-to-head vs Apache Druid 35.0.1
+### TPC-H Q1/Q3/Q6 — engine-only measurement vs Apache Druid 35.0.1
 
-**Current result (2026-07-11; AMD Ryzen 9 9950X x86_64; SF10 = 60 M
+**This is not a product speed comparison.** The FerroDruid column below was
+measured by calling the query engine directly on one in-memory segment, while
+Druid was measured over HTTP on 21 segments. Over HTTP on the same segments,
+Druid 31.0.2 was faster on all 22 queries of our 2026-12-19 test: see
+[known-limitations.md, section 13](known-limitations.md#13-performance-and-scale).
+
+**Engine-only result (2026-07-11; AMD Ryzen 9 9950X x86_64; SF10 = 60 M
 rows; Druid 35.0.1 single-server `large` profile, 31 processing
 threads, all result/segment caching disabled; identical generated
 data with rollup disabled; results byte-identical; median of ≥7
@@ -137,11 +143,9 @@ FerroDruid / 12 Druid iterations):**
 Conditions that must travel with these ratios: same box, single-node
 Druid (not a distributed cluster); FerroDruid runs a single in-memory
 segment in-process while Druid processes 21 segments over HTTP. The
-measured Druid HTTP+serialize floor is ~3.4 ms — subtracting it, the
-wins remain ~12× / ~13× / ~4×. Treat this as an honest
-engine-vs-engine same-data figure, not a same-segmentation one; a
-multi-segment FerroDruid re-run and a cloud-hardware corroboration
-are tracked follow-ups. Correctness: Q1/Q3/Q6 results verified
+measured Druid HTTP+serialize floor is ~3.4 ms. Do not read these
+ratios as the speed of the server: the multi-segment run over HTTP
+(2026-12-19) gave the opposite result. Correctness: Q1/Q3/Q6 results verified
 byte-identical between the two engines on 60 M rows, plus
 `crates/ferrodruid-query/tests/tpch_query_tests.rs` golden matches.
 Parallel f64 summation is order-non-deterministic (an explicit

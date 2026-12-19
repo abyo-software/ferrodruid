@@ -53,12 +53,23 @@ binary** with embedded coordination.
 | Cold start | Minutes | Sub-second |
 | `unsafe` Rust | n/a | `#![forbid(unsafe_code)]` in every crate |
 
-On TPC-H Q1/Q3/Q6 at SF10 (60 M rows) on the same box, FerroDruid
-measured **12.0× / 16.8× / 5.5× faster** than Apache Druid 35.0.1 with
-**byte-identical results** (2026-07-11, AMD Ryzen 9 9950X, Druid
-`large` profile with caching disabled; full conditions and caveats in
-[docs/compatibility-matrix.md](docs/compatibility-matrix.md) — the
-segmentation methodology differs between the engines, so read them).
+**Query speed: FerroDruid is currently slower than Apache Druid on most
+analytical queries.** We compared it with Druid 31.0.2 over HTTP on
+2026-12-19: 22 TPC-H-style queries on one table, the same 21 segments, 16
+CPU threads and 24 GB for each server, caches off, on a shared machine.
+Druid was faster on all 22. FerroDruid took about 41 times as long
+(geometric mean) at 6 million rows and about 143 times at 60 million rows,
+where it also refused one of the 22. A filtered sum over a DOUBLE column,
+which we added as a separate query, was faster on FerroDruid.
+
+This page used to say that FerroDruid was 12.0× / 16.8× / 5.5× faster than
+Druid 35 on three queries. Those figures came from calling the query engine
+directly on one in-memory segment, not from the server, so they do not
+describe what you will see in use. We are working on query speed. Choose
+FerroDruid today for its small footprint, fast start and single-process
+operation, and test your own queries first. Details:
+[docs/known-limitations.md](docs/known-limitations.md#13-performance-and-scale).
+
 The RAM / startup / container numbers above are qualitative ("native
 Rust single binary vs. a JVM multi-process stack") rather than a
 benchmarked head-to-head.
