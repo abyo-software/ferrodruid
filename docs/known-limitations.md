@@ -688,6 +688,25 @@ a red flag, not a green one.
   through to IMDS on non-EC2 hosts — use static env credentials or an
   instance role.
 
+### CL-7 — An overwrite task can remove data for time buckets it has no rows for `[open]`
+- Severity: `[open]` — **data loss. Read this before you overwrite data.**
+- Found on 2026-12-19, present in v1.5.3.
+- A native batch task with `appendToExisting: false` replaces everything from
+  the first to the last time bucket in its input. A bucket in between that has
+  no input rows loses its existing rows, and the task still reports `SUCCESS`.
+  Example: with `segmentGranularity: DAY` and rows for 1, 2 and 3 January, one
+  task that carries new rows for 1 and 3 January also removes 2 January.
+  Listing only 1 and 3 January in `granularitySpec.intervals` does not prevent
+  it. Apache Druid keeps the rows of 2 January.
+- **What to do now:** run one overwrite task per segment-granularity bucket
+  (one per day for `DAY`, one per hour for `HOUR`). We tested this on v1.5.3
+  with `DAY`, `HOUR` and `MONTH` data, and the other buckets stayed intact.
+  Keep your source data, and compare row counts per bucket after an overwrite.
+- **Related limit:** if several buckets were loaded by one task, overwriting
+  only one of them fails with an error. The existing data stays. Overwrite the
+  whole range that the first task loaded, with rows for every bucket in it.
+- A fix is in progress and is not released yet.
+
 ---
 
 ## 11. Distributed execution and extensibility
@@ -957,6 +976,7 @@ a red flag, not a green one.
 | CL-4 | Druid SQL parity (12 families) | `[v1.0 plan]` | Closed (2026-06-30). Open: CL-4-R8 (JOIN/CTE execution → HTTP 501 fail-closed), R4-bytes (Hive bloom byte-compat), bare-scan expression projection. |
 | CL-5 | MSQ distributed execution | `[v1.0 plan]` | Loopback + 3-host EC2 closed (2026-06-30). Open: peer-to-peer shuffle, MSQ wire auth, distributed Sort/Broadcast/Window, multi-host segment round-trip, workload-level chaos invariant. |
 | CL-6 | Druid extension SPI | permanent / `[v1.0 plan]` | Java SPI permanently out of scope (no JVM). WASM plugin runtime landed (2026-06-30); manifest signing (CL-6-R2) and config integration (CL-6-R3) open. |
+| CL-7 | Overwrite can remove data in time buckets without input rows | `[open]` | **Data loss** in v1.5.3 and the task reports success. Run one overwrite task per segment-granularity bucket (§10) |
 | CL-A1 | Jepsen-grade linearizability proof | `[v1.0 plan]` | Chaos matrices pass on safety invariants; no linearizability-checker invocation; mTLS liveness residual churn; `voted_for` fsync edge. |
 | CL-A5 | Probabilistic split-vote prevention | `[design]` | Permanent. |
 | CL-B1..B7 | Cluster wire auth gaps | mixed | PSK rotation restart-only; no PSK→TLS rolling upgrade; no CRL/OCSP; app-layer replay defense only (§4). |
