@@ -1,0 +1,1 @@
+/opt/druid/var/druid/segments/hu_sparse_probe/2024-01-01T00:00:00.000Z_2024-01-02T00:00:00.000Z/2026-07-20T15:42:59.569Z/0/index

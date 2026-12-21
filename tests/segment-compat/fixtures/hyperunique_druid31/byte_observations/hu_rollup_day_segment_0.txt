@@ -1,0 +1,20 @@
+smoosh catalog (6 internal files):
+  __time                   chunk=0 [0, 196)  196 bytes
+  events                   chunk=0 [196, 388)  192 bytes
+  uu                       chunk=0 [388, 559)  171 bytes
+  country                  chunk=0 [559, 846)  287 bytes
+  index.drd                chunk=0 [846, 1010)  164 bytes
+  metadata.drd             chunk=0 [1010, 1406)  396 bytes
+
+== column 'uu': 171 bytes ==
+ColumnDescriptor (103 bytes): {"valueType":"COMPLEX","hasMultipleValues":false,"parts":[{"type":"complex","typeName":"hyperUnique"}]}
+
+binary remainder: 64 bytes; head hexdump:
+  00000000  01 00 00 00 00 3a 00 00 00 02 00 00 00 17 00 00  |.....:..........|
+  00000010  00 2e 00 00 00 00 01 00 00 04 00 00 00 00 23 10  |..............#.|
+  00000020  00 62 03 02 02 10 03 07 20 00 00 00 00 01 00 00  |.b...... .......|
+  00000030  04 00 00 00 00 c9 30 00 eb 03 03 c0 02 03 e0 20  |......0........ |
+
+== verbatim-blob search (field 'uu' from fixtures/hyperunique_druid31/dumps/hu_rollup_day/segment_0_rows.jsonl) ==
+  row   0:   19-byte blob 010000040000000023100062...  FOUND at binary offset 22
+  row   1:   19-byte blob 0100000400000000c93000eb...  FOUND at binary offset 45

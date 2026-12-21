@@ -1,0 +1,16 @@
+smoosh catalog (5 internal files):
+  __time                   chunk=0 [0, 187)  187 bytes
+  events                   chunk=0 [187, 374)  187 bytes
+  uu                       chunk=0 [374, 512)  138 bytes
+  index.drd                chunk=0 [512, 630)  118 bytes
+  metadata.drd             chunk=0 [630, 981)  351 bytes
+
+== column 'uu': 138 bytes ==
+ColumnDescriptor (103 bytes): {"valueType":"COMPLEX","hasMultipleValues":false,"parts":[{"type":"complex","typeName":"hyperUnique"}]}
+
+binary remainder: 31 bytes; head hexdump:
+  00000000  01 01 00 00 00 19 00 00 00 01 00 00 00 11 00 00  |................|
+  00000010  00 00 01 00 00 02 00 00 00 00 08 11 00 00 00     |...............|
+
+== verbatim-blob search (field 'uu' from /home/y1/git/ferroSearchProjects/ferrodruid/tests/segment-compat/fixtures/hyperunique_sparse_druid31/dumps/hu_sparse_pair/segment_0_rows.jsonl) ==
+  row   0:   13-byte blob 010000020000000008110000...  FOUND at binary offset 18
