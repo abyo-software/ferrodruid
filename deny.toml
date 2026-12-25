@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: BUSL-1.1
+# Copyright 2026 abyo software 合同会社 (abyo software LLC)
+#
+# cargo-deny configuration for FerroDruid
+
+[advisories]
+db-path = "~/.cargo/advisory-db"
+db-urls = ["https://github.com/rustsec/advisory-db"]
+# cargo-deny >= 0.16 dropped the per-severity advisory fields
+# (`vulnerability`, `unmaintained`, `yanked`, `notice` taking "warn" /
+# "deny" / "allow"). Severity is now implicit — every advisory is an
+# error unless explicitly listed in `ignore` below — and `unmaintained`
+# instead takes a SCOPE controlling which dep tree segment to flag
+# unmaintained crates in: "all" / "workspace" / "transitive" / "none".
+# Keep "all" so the prior warn-equivalent coverage is preserved; the
+# explicit `ignore` list remains the override surface.
+unmaintained = "all"
+ignore = [
+    # Unmaintained-only advisories (no vulnerability), each without a
+    # maintained drop-in reachable from this workspace. Reviewed 2026-12-16
+    # for the 1.5.2 dependency sweep; next review 2027-03-16.
+    #
+    # rustls-pemfile 2.2.0 (RUSTSEC-2025-0134): direct dependency of
+    # ferrodruid-cluster / ferrodruid-rpc / ferrodruid-migrate for PEM loading.
+    # A thin wrapper over rustls-pki-types (which ships the maintained parser);
+    # replacing the call sites is planned, it carries no vulnerability.
+    "RUSTSEC-2025-0134",
+    # paste 1.0.15 (RUSTSEC-2024-0436): compile-time proc-macro pulled in by
+    # parquet 57 (ferrodruid-ingest-batch). No code from it ships in the
+    # binary; the switch must happen upstream in arrow-rs.
+    "RUSTSEC-2024-0436",
+    # chrono 0.4.46 (RUSTSEC-2026-0543, unmaintained notice; no safe upgrade
+    # exists): used directly for timestamps and by arrow 57. Replacing it is a
+    # workspace-wide change planned for a later release.
+    "RUSTSEC-2026-0543",
+    # Removed 2026-12-16 (no longer matched after the upgrades): 2023-0071
+    # (rsa via sqlx-mysql 0.8; sqlx 0.9 makes RSA opt-in), 2024-0437 (protobuf
+    # 2.x; prometheus 0.14 uses protobuf 3.7.2), 2026-0098/0099/0104
+    # (rustls-webpki 0.101 via the AWS SDK legacy rustls feature; the aws-sdk-*
+    # crates now use default-https-client only), 2026-0194/0195 (quick-xml
+    # 0.38; object_store 0.14.3 uses quick-xml 0.42), 2024-0384 (instant via tantivy
+    # 0.22, removed from ferrodruid-search, which never used it).
+]
+
+[licenses]
+# cargo-deny >= 0.14 dropped per-classification fields like `unlicensed`,
+# `copyleft`, `allow-osi-fsf-free`, `default`. Licensing is now governed
+# strictly by the `allow` list (anything not in `allow` is denied) and
+# the explicit `deny` list below. Keeping the deny block for clarity
+# even though it is technically redundant against the closed-by-default
+# `allow` list.
+
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "0BSD",
+    "BSL-1.0",
+    "CC0-1.0",
+    "OpenSSL",
+    "MPL-2.0",
+    # 2026-04-30 drift sweep: CDLA-Permissive-2.0 used by webpki-roots
+    # (transitive via tantivy / sqlx-macros-core / etc). Permissive open
+    # data license accepted broadly across permissive ecosystems.
+    "CDLA-Permissive-2.0",
+]
+
+# 2026-07-12 public audit (round 3): BUSL-1.1 is allowed ONLY for the
+# first-party workspace crates via per-crate exceptions — a global
+# `allow = ["BUSL-1.1"]` would silently admit third-party BUSL
+# dependencies, contradicting the allowlist policy above. The list below
+# is exactly the 53 workspace members.
+# (regenerate: cargo metadata --no-deps | jq '.packages[].name')
+exceptions = [
+    { name = "ferrodruid", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-aggregator", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-auth", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-authz", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-bitmap", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-broker", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-broker-bin", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-cli", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-cli-lib", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-cluster", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-common", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-compat-check", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-compression", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-coordinator", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-coordinator-bin", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-deep-storage", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-dict", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-discovery", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-events", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-historical", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-historical-bin", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-import-export", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-ingest-batch", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-ingest-deltalake", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-ingest-iceberg", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-ingest-kafka", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-ingest-kinesis", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-loadrules", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-logcompat", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-lookup", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-marketplace", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-metadata", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-metadata-schema", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-middlemanager", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-middlemanager-bin", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-migrate", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-msq", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-overlord", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-overlord-bin", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-plugin-rt", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-query", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-rest", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-role", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-router", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-router-bin", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-rpc", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-search", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-segment", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-sketches", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-sql", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-telemetry", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-tiered", allow = ["BUSL-1.1"] },
+    { name = "ferrodruid-ui", allow = ["BUSL-1.1"] },
+]
+
+# cargo-deny >= 0.16 removed the per-license `deny` list — licensing is
+# closed-by-default against the `allow` list above, so any GPL/AGPL/SSPL/
+# LGPL/EUPL crate that lands in the dependency graph fails the licenses
+# check automatically. The previous explicit deny list is preserved as a
+# comment for human reference:
+#   GPL-2.0[*], GPL-3.0[*], AGPL-1.0[*], AGPL-3.0[*], SSPL-1.0,
+#   EUPL-1.1/1.2, LGPL-2.0[*], LGPL-2.1[*], LGPL-3.0[*]
+
+confidence-threshold = 0.8
+
+[[licenses.clarify]]
+name = "ring"
+expression = "MIT AND ISC AND OpenSSL"
+license-files = [{ path = "LICENSE", hash = 0xbd0eed23 }]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

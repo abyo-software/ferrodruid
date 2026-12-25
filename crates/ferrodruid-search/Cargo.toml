@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: BUSL-1.1
+# Copyright 2026 abyo software 合同会社 (abyo software LLC)
+[package]
+name = "ferrodruid-search"
+version = "1.5.5"
+edition = "2024"
+license = "BUSL-1.1"
+description = "Placeholder for an internal inverted index for the Druid search query type (no implementation)."
+
+[dependencies]
+ferrodruid-common = { path = "../ferrodruid-common" }
+thiserror.workspace = true
+serde.workspace = true
+tracing.workspace = true
