@@ -1,0 +1,400 @@
+# SPDX-License-Identifier: BUSL-1.1
+# Copyright 2026 abyo software 合同会社 (abyo software LLC)
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  FerroDruid AWS Marketplace AMI launch template (single node, single-binary
+  mode, EC2 Graviton). Self-contained: it does not pull any container image at
+  boot. The Marketplace AMI carries the ferrodruid binary and its systemd
+  units; UserData only passes the data volume's device name to the AMI's
+  first-boot unit, which formats a blank volume (never one with a file
+  system), mounts it and starts the service. AWS Marketplace meters the AMI
+  from its product code; there is no metering code in this template.
+  Single-binary mode keeps SQLite metadata and local-filesystem deep storage
+  on this node. Upgrades: see docs/marketplace/usage/upgrade.md.
+
+Parameters:
+  FerroDruidAmiId:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^ami-[0-9a-f]{8,17}$"
+    ConstraintDescription: >-
+      Must be empty (use the RegionMarketplaceAmiMap placeholder for this
+      region) or a valid AMI ID such as ami-0123456789abcdef0.
+    Description: >-
+      The FerroDruid Marketplace AMI ID to launch. Leave EMPTY to use the
+      per-region placeholder in the RegionMarketplaceAmiMap mapping below (those
+      are PLACEHOLDERS — replace them with the real AMI IDs emitted by the AWS
+      Marketplace AMI publish step, which differ per region). Subscribing to the
+      Marketplace listing grants your account access to the real AMI ID; pass it
+      here explicitly, or update the mapping.
+
+  InstanceType:
+    Type: String
+    Default: c7g.xlarge
+    AllowedValues:
+      - c7g.medium
+      - c7g.large
+      - c7g.xlarge
+      - c7g.2xlarge
+      - c7g.4xlarge
+    Description: EC2 Graviton (ARM64) instance type. The Marketplace AMI is arm64.
+
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC to deploy into.
+
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Subnets for the ALB (at least two AZs).
+
+  InstanceSubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Subnet for the EC2 instance.
+
+  KeyPairName:
+    Type: String
+    Default: ""
+    Description: >-
+      Optional SSH key pair name for instance access. Leave EMPTY to launch
+      without an SSH key (use SSM Session Manager via the attached
+      AmazonSSMManagedInstanceCore role). If set, also supply SshCidr.
+
+  SshCidr:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^([0-9]{1,3}\\.){3}[0-9]{1,3}/([0-9]|[1-2][0-9]|3[0-2])$"
+    ConstraintDescription: >-
+      Must be empty (SSH disabled) or a single IPv4 CIDR such as 203.0.113.4/32.
+    Description: >-
+      CIDR allowed to reach SSH (port 22). Leave EMPTY to disable inbound SSH
+      entirely (recommended — use SSM Session Manager). Supplying 0.0.0.0/0 is
+      rejected by the SshCidrNotOpenToWorld rule; scope SSH to your
+      operator/bastion IP.
+
+  DataVolumeSize:
+    Type: Number
+    Default: 50
+    MinValue: 10
+    MaxValue: 16384
+    Description: EBS data volume size in GiB (holds SQLite metadata + local deep storage).
+
+  DataVolumeSnapshotId:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^snap-[0-9a-f]{8,17}$"
+    ConstraintDescription: >-
+      Must be empty (a new, blank data volume) or an EBS snapshot ID such as
+      snap-0123456789abcdef0.
+    Description: >-
+      Optional. Create the data volume from this EBS snapshot instead of a
+      blank volume. Leave EMPTY for a new deployment. USE IT FOR EVERY STACK
+      UPDATE THAT REPLACES THE INSTANCE (a new FerroDruidAmiId, or a change to
+      InstanceSubnetId or KeyPairName; also when changing DataVolumeSize, see
+      the guide): CloudFormation then
+      launches a new instance with a new data volume, and without a snapshot
+      that volume is empty. Take a snapshot of the current data volume right
+      before the update and pass its ID here; a value left over from an
+      earlier update brings back that older data. The old data volume is not
+      deleted (DeleteOnTermination is false); it stays in your account,
+      detached. DataVolumeSize must be at least the snapshot size. See
+      docs/marketplace/usage/upgrade.md.
+
+  CertificateArn:
+    Type: String
+    Default: ""
+    Description: ACM certificate ARN for HTTPS on the ALB (leave empty for HTTP-only ALB on port 80).
+
+  EnableClassicS3DeepStorage:
+    Type: String
+    Default: "false"
+    AllowedValues: ["false", "true"]
+    Description: >-
+      Reserved switch. In single-binary mode (what this template deploys) deep
+      storage is local-filesystem only and S3 is NOT wired — keep this `false`.
+      S3 deep storage exists in v1.0.0 ONLY on the classic per-role HISTORICAL
+      path. This switch merely controls whether the instance IAM role is granted
+      S3 access to S3DeepStorageBucket, so an operator can pre-provision the role
+      when later attaching the instance to a classic topology. It does NOT make
+      the single-binary process use S3.
+
+  S3DeepStorageBucket:
+    Type: String
+    Default: ""
+    Description: >-
+      S3 bucket name to grant the instance IAM role access to, used ONLY when
+      EnableClassicS3DeepStorage is `true` (classic per-role topology). Ignored
+      for the single-binary deployment this template provisions.
+
+Conditions:
+  HasExplicitAmi: !Not [!Equals [!Ref FerroDruidAmiId, ""]]
+  HasCertificate: !Not [!Equals [!Ref CertificateArn, ""]]
+  HasDataVolumeSnapshot: !Not [!Equals [!Ref DataVolumeSnapshotId, ""]]
+  HasKeyPair: !Not [!Equals [!Ref KeyPairName, ""]]
+  HasSshCidr: !Not [!Equals [!Ref SshCidr, ""]]
+  GrantS3:
+    !And
+    - !Equals [!Ref EnableClassicS3DeepStorage, "true"]
+    - !Not [!Equals [!Ref S3DeepStorageBucket, ""]]
+
+Rules:
+  SshCidrNotOpenToWorld:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref SshCidr, "0.0.0.0/0"]]
+        AssertDescription: >-
+          SshCidr must not be 0.0.0.0/0. Opening SSH to the whole internet is an
+          anti-pattern. Leave SshCidr empty to disable inbound SSH (use SSM
+          Session Manager), or scope it to your operator/bastion IP.
+  SshKeyRequiresCidr:
+    RuleCondition: !Not [!Equals [!Ref KeyPairName, ""]]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref SshCidr, ""]]
+        AssertDescription: >-
+          A KeyPairName was supplied but SshCidr is empty, so SSH would be
+          unreachable. Either supply an SshCidr scoped to your operator IP, or
+          clear KeyPairName and use SSM Session Manager.
+
+Mappings:
+  # PLACEHOLDER per-region Marketplace AMI IDs. These are NOT real and exist
+  # only so the template validates and documents the shape. Replace each with
+  # the real AMI ID emitted by the AWS Marketplace AMI publish step for that
+  # region, or pass FerroDruidAmiId explicitly to override the mapping.
+  RegionMarketplaceAmiMap:
+    us-east-1:
+      Ami: ami-00000000000000001  # PLACEHOLDER — replace with real Marketplace AMI
+    us-west-2:
+      Ami: ami-00000000000000002  # PLACEHOLDER — replace with real Marketplace AMI
+    eu-west-1:
+      Ami: ami-00000000000000003  # PLACEHOLDER — replace with real Marketplace AMI
+    ap-northeast-1:
+      Ami: ami-00000000000000004  # PLACEHOLDER — replace with real Marketplace AMI
+
+Resources:
+  # --- Security Groups ---
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ALB ingress for FerroDruid Marketplace AMI
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: !If [HasCertificate, 443, 80]
+          ToPort: !If [HasCertificate, 443, 80]
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: ferrodruid-ami-alb-sg
+
+  InstanceSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: FerroDruid Marketplace AMI instance
+      VpcId: !Ref VpcId
+      # Only the ALB may reach the application port. Inbound SSH (22) is added
+      # by InstanceSshIngress below ONLY when SshCidr is non-empty, scoped to
+      # that CIDR — never 0.0.0.0/0 (enforced by SshCidrNotOpenToWorld).
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8888
+          ToPort: 8888
+          SourceSecurityGroupId: !Ref AlbSecurityGroup
+      Tags:
+        - Key: Name
+          Value: ferrodruid-ami-instance-sg
+
+  InstanceSshIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HasSshCidr
+    Properties:
+      GroupId: !Ref InstanceSecurityGroup
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      CidrIp: !Ref SshCidr
+      Description: SSH from the customer-supplied operator/bastion CIDR.
+
+  # --- IAM Role ---
+  # SSM core (Session Manager + patch) always; S3 only when the operator opts
+  # in via EnableClassicS3DeepStorage for a future classic-topology attachment.
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - !If
+          - GrantS3
+          - PolicyName: s3-classic-deep-storage
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - s3:GetObject
+                    - s3:PutObject
+                    - s3:ListBucket
+                    - s3:DeleteObject
+                  Resource:
+                    - !Sub "arn:aws:s3:::${S3DeepStorageBucket}"
+                    - !Sub "arn:aws:s3:::${S3DeepStorageBucket}/*"
+          - !Ref AWS::NoValue
+      Tags:
+        - Key: Name
+          Value: ferrodruid-ami-instance-role
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref InstanceRole
+
+  # --- EC2 Instance ---
+  FerroDruidInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      ImageId: !If
+        - HasExplicitAmi
+        - !Ref FerroDruidAmiId
+        - !FindInMap [RegionMarketplaceAmiMap, !Ref "AWS::Region", Ami]
+      KeyName: !If [HasKeyPair, !Ref KeyPairName, !Ref "AWS::NoValue"]
+      SubnetId: !Ref InstanceSubnetId
+      SecurityGroupIds:
+        - !Ref InstanceSecurityGroup
+      IamInstanceProfile: !Ref InstanceProfile
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvdf
+          Ebs:
+            # Empty DataVolumeSnapshotId: a blank volume, exactly as in 1.5.1.
+            SnapshotId: !If [HasDataVolumeSnapshot, !Ref DataVolumeSnapshotId, !Ref "AWS::NoValue"]
+            VolumeSize: !Ref DataVolumeSize
+            VolumeType: gp3
+            Iops: 3000
+            Encrypted: true
+            DeleteOnTermination: false
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euo pipefail
+
+          # SELF-CONTAINED: the ferrodruid binary and the systemd units
+          # (ferrodruid.service + the Nitro-safe ferrodruid-firstboot.service)
+          # are baked into the Marketplace AMI. We do NOT pull any image and we
+          # do NOT format/mount the data volume with a hardcoded device name
+          # here. On Nitro instances (e.g. c7g Graviton) the BlockDeviceMapping
+          # name /dev/xvdf is exposed by the kernel as an NVMe device, so a raw
+          # `mkfs.xfs /dev/xvdf` under `set -e` can abort before the service
+          # starts. Instead we hand the device hint to the baked first-boot
+          # unit, which resolves the real NVMe device, formats ONLY a blank
+          # volume (never reformats — data-safe), and mounts it by UUID before
+          # ferrodruid.service starts. See
+          # marketplace/packer/provision/first-boot.sh.
+          install -d -m 0755 /etc/ferrodruid
+          printf 'FERRODRUID_DATA_DEVICE=%s\n' '/dev/xvdf' > /etc/ferrodruid/data-volume.env
+
+          # Auth: v1.0.0 enables auth by default; on first launch the service
+          # bootstraps an `admin` account and writes the generated password to
+          # the journal (journalctl -u ferrodruid). The baked service runs in
+          # single-binary mode: SQLite metadata + local-filesystem deep storage
+          # under /var/lib/ferrodruid.
+          systemctl daemon-reload || true
+          systemctl enable --now ferrodruid-firstboot.service
+          systemctl enable --now ferrodruid.service
+      Tags:
+        - Key: Name
+          Value: ferrodruid-ami
+
+  # --- ALB ---
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: ferrodruid-ami-alb
+      Scheme: internet-facing
+      Type: application
+      Subnets: !Ref SubnetIds
+      SecurityGroups:
+        - !Ref AlbSecurityGroup
+      Tags:
+        - Key: Name
+          Value: ferrodruid-ami-alb
+
+  TargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: ferrodruid-ami-tg
+      Port: 8888
+      Protocol: HTTP
+      VpcId: !Ref VpcId
+      TargetType: instance
+      Targets:
+        - Id: !Ref FerroDruidInstance
+          Port: 8888
+      HealthCheckPath: /status/health
+      HealthCheckIntervalSeconds: 30
+      HealthCheckTimeoutSeconds: 5
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref TargetGroup
+
+  HttpsListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Condition: HasCertificate
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 443
+      Protocol: HTTPS
+      Certificates:
+        - CertificateArn: !Ref CertificateArn
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref TargetGroup
+
+Outputs:
+  AlbDnsName:
+    Description: ALB DNS name for FerroDruid
+    Value: !GetAtt LoadBalancer.DNSName
+
+  InstanceId:
+    Description: EC2 instance ID
+    Value: !Ref FerroDruidInstance
+
+  ResolvedAmiId:
+    Description: >-
+      AMI ID launched (explicit FerroDruidAmiId if provided, otherwise the
+      per-region placeholder from RegionMarketplaceAmiMap — replace placeholders
+      with real Marketplace AMI IDs before production use).
+    Value: !If
+      - HasExplicitAmi
+      - !Ref FerroDruidAmiId
+      - !FindInMap [RegionMarketplaceAmiMap, !Ref "AWS::Region", Ami]
+
+  QueryEndpoint:
+    Description: Native Query endpoint
+    Value: !Sub "http://${LoadBalancer.DNSName}/druid/v2/"
+
+  SqlEndpoint:
+    Description: SQL endpoint
+    Value: !Sub "http://${LoadBalancer.DNSName}/druid/v2/sql"
+
+  SingleBinaryLimitations:
+    Description: >-
+      This template deploys the v1.0.0 single-binary shape: one node, SQLite
+      metadata + local-filesystem deep storage (both hardcoded in single-binary
+      mode). Multi-node + S3 deep storage are provided by the classic per-role
+      topology, not this single-node template.
+    Value: "single-node SQLite + local deep storage; multi-node + S3 use the classic per-role topology"

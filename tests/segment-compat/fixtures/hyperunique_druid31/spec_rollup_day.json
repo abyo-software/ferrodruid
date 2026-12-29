@@ -1,0 +1,52 @@
+{
+  "type": "index_parallel",
+  "spec": {
+    "dataSchema": {
+      "dataSource": "hu_rollup_day",
+      "timestampSpec": {
+        "column": "timestamp",
+        "format": "iso"
+      },
+      "dimensionsSpec": {
+        "dimensions": [
+          {
+            "type": "string",
+            "name": "country"
+          }
+        ]
+      },
+      "metricsSpec": [
+        {
+          "type": "count",
+          "name": "events"
+        },
+        {
+          "type": "hyperUnique",
+          "name": "uu",
+          "fieldName": "user"
+        }
+      ],
+      "granularitySpec": {
+        "type": "uniform",
+        "segmentGranularity": "DAY",
+        "queryGranularity": "DAY",
+        "rollup": true
+      }
+    },
+    "ioConfig": {
+      "type": "index_parallel",
+      "inputSource": {
+        "type": "inline",
+        "data": "{\"timestamp\":\"2024-01-01T00:00:00Z\",\"country\":\"US\",\"user\":\"u01\"}\n{\"timestamp\":\"2024-01-01T01:00:00Z\",\"country\":\"US\",\"user\":\"u02\"}\n{\"timestamp\":\"2024-01-01T02:00:00Z\",\"country\":\"US\",\"user\":\"u03\"}\n{\"timestamp\":\"2024-01-01T03:00:00Z\",\"country\":\"US\",\"user\":\"u01\"}\n{\"timestamp\":\"2024-01-01T04:00:00Z\",\"country\":\"US\",\"user\":\"u04\"}\n{\"timestamp\":\"2024-01-01T05:00:00Z\",\"country\":\"US\",\"user\":\"u02\"}\n{\"timestamp\":\"2024-01-01T06:00:00Z\",\"country\":\"JP\",\"user\":\"u05\"}\n{\"timestamp\":\"2024-01-01T07:00:00Z\",\"country\":\"JP\",\"user\":\"u06\"}\n{\"timestamp\":\"2024-01-01T08:00:00Z\",\"country\":\"JP\",\"user\":\"u07\"}\n{\"timestamp\":\"2024-01-01T09:00:00Z\",\"country\":\"JP\",\"user\":\"u08\"}\n{\"timestamp\":\"2024-01-01T10:00:00Z\",\"country\":\"JP\",\"user\":\"u05\"}\n{\"timestamp\":\"2024-01-01T11:00:00Z\",\"country\":\"JP\",\"user\":\"u08\"}\n{\"timestamp\":\"2024-01-02T00:00:00Z\",\"country\":\"US\",\"user\":\"u05\"}\n{\"timestamp\":\"2024-01-02T01:00:00Z\",\"country\":\"US\",\"user\":\"u09\"}\n{\"timestamp\":\"2024-01-02T02:00:00Z\",\"country\":\"US\",\"user\":\"u10\"}\n{\"timestamp\":\"2024-01-02T03:00:00Z\",\"country\":\"US\",\"user\":\"u09\"}\n{\"timestamp\":\"2024-01-02T04:00:00Z\",\"country\":\"US\",\"user\":\"u01\"}\n{\"timestamp\":\"2024-01-02T05:00:00Z\",\"country\":\"US\",\"user\":\"u11\"}\n{\"timestamp\":\"2024-01-02T06:00:00Z\",\"country\":\"JP\",\"user\":\"u08\"}\n{\"timestamp\":\"2024-01-02T07:00:00Z\",\"country\":\"JP\",\"user\":\"u12\"}\n{\"timestamp\":\"2024-01-02T08:00:00Z\",\"country\":\"JP\",\"user\":\"u07\"}\n{\"timestamp\":\"2024-01-02T09:00:00Z\",\"country\":\"JP\",\"user\":\"u12\"}\n{\"timestamp\":\"2024-01-02T10:00:00Z\",\"country\":\"JP\",\"user\":\"u06\"}\n{\"timestamp\":\"2024-01-02T11:00:00Z\",\"country\":\"JP\",\"user\":\"u02\"}"
+      },
+      "inputFormat": {
+        "type": "json"
+      }
+    },
+    "tuningConfig": {
+      "type": "index_parallel",
+      "maxRowsPerSegment": 5000000,
+      "maxRowsInMemory": 25000
+    }
+  }
+}

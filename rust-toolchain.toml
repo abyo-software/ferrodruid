@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: BUSL-1.1
+# Copyright 2026 abyo software 合同会社 (abyo software LLC)
+[toolchain]
+# Pinned to the compiler of the Docker builder images (rust:1.97-bookworm is
+# rustc 1.97.1), so CI, the AMI build host and the images use the same one.
+# Rust 1.95+ is required (wasmtime 48, sqlx 0.9).
+channel = "1.97.1"
+components = ["rustfmt", "clippy", "llvm-tools-preview"]
+targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]

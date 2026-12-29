@@ -1,0 +1,47 @@
+{
+  "type": "index_parallel",
+  "spec": {
+    "dataSchema": {
+      "dataSource": "hu_sparse_pair",
+      "timestampSpec": {
+        "column": "timestamp",
+        "format": "iso"
+      },
+      "dimensionsSpec": {
+        "dimensions": []
+      },
+      "metricsSpec": [
+        {
+          "type": "count",
+          "name": "events"
+        },
+        {
+          "type": "hyperUnique",
+          "name": "uu",
+          "fieldName": "user"
+        }
+      ],
+      "granularitySpec": {
+        "type": "uniform",
+        "segmentGranularity": "DAY",
+        "queryGranularity": "DAY",
+        "rollup": true
+      }
+    },
+    "ioConfig": {
+      "type": "index_parallel",
+      "inputSource": {
+        "type": "inline",
+        "data": "{\"timestamp\":\"2024-01-01T00:00:00Z\",\"user\":\"p2248\"}\n{\"timestamp\":\"2024-01-01T00:00:01Z\",\"user\":\"p0941\"}"
+      },
+      "inputFormat": {
+        "type": "json"
+      }
+    },
+    "tuningConfig": {
+      "type": "index_parallel",
+      "maxRowsPerSegment": 5000000,
+      "maxRowsInMemory": 25000
+    }
+  }
+}

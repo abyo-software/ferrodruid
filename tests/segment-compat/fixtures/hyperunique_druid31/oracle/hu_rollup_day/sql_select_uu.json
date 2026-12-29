@@ -1,0 +1,1 @@
+{"error":"druidException","errorCode":"invalidInput","persona":"USER","category":"INVALID_INPUT","errorMessage":"Column 'user' not found in any table (line [1], column [25])","context":{"sourceType":"sql","line":"1","column":"25","endLine":"1","endColumn":"30"}}

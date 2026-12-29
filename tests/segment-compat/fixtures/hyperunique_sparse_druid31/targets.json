@@ -1,0 +1,30 @@
+{
+  "pair_position": 8,
+  "pair_low": {
+    "user": "p2248",
+    "value": 1
+  },
+  "pair_high": {
+    "user": "p0941",
+    "value": 16
+  },
+  "tail_user": {
+    "user": "p0008",
+    "position": 1030,
+    "value": 1,
+    "in_day1": true
+  },
+  "low_user": {
+    "user": "p0705",
+    "position": 7,
+    "value": 48
+  },
+  "fresh_users": [
+    "p2901",
+    "p2902"
+  ],
+  "day1_range": [
+    1,
+    900
+  ]
+}
